@@ -2,3 +2,6 @@
 /ignore/
 .DS_Store
 __pycache__/
+combine_discogs.py
+figures/*
+!figures/.gitkeep
