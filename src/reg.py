@@ -1,4 +1,4 @@
-"""Critic vs public regressions for main_analysis.ipynb (from regression/Pitchfork_Discogs_Regression_Final.ipynb).
+"""Critic vs public regressions for main_analysis.ipynb.
 
 Every regression stacks the data to long format: each album contributes one row with its Pitchfork score
 and one with its Discogs rating (x2, so both are on a 0-10 scale). `IsCritic` marks the Pitchfork row, so
@@ -16,15 +16,14 @@ llm_interaction()     scores ~ IsCritic * (4 LLM review features)          (LLM 
 Release-year robustness (appendix): spotify_interaction(), spotify() and llm_spotify() take year_fe=True,
 and year_fe_check() summarizes how much the coefficients move.
 
-Not used in the notebook: llm() (IsCritic + LLM only) and public_given_critic() (public ~ critic score + features).
+Standard errors are clustered by album: the two rows of an album (critic and public) are not independent.
+r2_by_audience() fits one row per album and reports only R².
 
-Standard errors in the long-format models are clustered by album: the two rows of an album (critic and
-public) are not independent. The one-audience models have one row per album and use robust (HC1) errors.
-
-No regression controls for release year. Both rows of an album share its release year, so a year effect
-cancels out of the critic - public difference: it could only move the level coefficients (Intercept and
-features), never IsCritic or the IsCritic:feature interactions. Whether the gap itself changes with release
-year is checked separately, in the appendix functions year_interaction() and gap_by_year().
+The main models do not control for release year. Both rows of an album share its release year, so a year
+effect cancels out of the critic - public difference: it could only move the level coefficients (Intercept
+and features), never IsCritic or the IsCritic:feature interactions. year_fe=True adds release-year fixed
+effects to check the level coefficients; whether the gap itself changes with release year is checked in
+year_interaction() and gap_by_year().
 
 Every model with LLM features uses the LLM sample (`llm_sample()`): albums with all four LLM features. The
 LLM features are scored from the Pitchfork review itself, so they are expected to track the critic score
@@ -127,15 +126,9 @@ def spotify_interaction(df, scale="z", year_fe=False):
 
 
 def spotify(df, scale="z", year_fe=False):
-    """IsCritic + Spotify features, on the LLM sample: the audio-only counterpart of llm()."""
+    """IsCritic + Spotify features, on the LLM sample: the baseline for llm_spotify()."""
     return _fit_features(llm_sample(df, scale), SPOTIFY_FEATURES,
                          f"IsCritic + {_terms(SPOTIFY_FEATURES)}", year_fe)
-
-
-def llm(df, scale="z"):
-    """IsCritic + LLM review features, on the LLM sample."""
-    long = to_long(llm_sample(df, scale), LLM_FEATURES)
-    return fit(long, f"scores ~ IsCritic + {_terms(LLM_FEATURES)}")
 
 
 def llm_spotify(df, scale="z", year_fe=False):
@@ -173,44 +166,7 @@ def r2_by_audience(df, scale="z"):
     return table.round(3).rename_axis("fit on")
 
 
-def public_given_critic(df, scale="z"):
-    """Does text or audio tell us anything about the public rating once the critic score is known?
-    public ~ critic (+ each feature set), LLM sample. Returns R², the gain over critic alone, and the
-    coefficient on the critic score."""
-    wide = _wide(df, scale)
-    sets = {"critic score only": [], **{f"critic score + {k}": v for k, v in FEATURE_SETS.items()}}
-    rows = {}
-    for name, f in sets.items():
-        m = smf.ols(f"public ~ critic{' + ' + _terms(f) if f else ''}", data=wide).fit(cov_type="HC1")
-        rows[name] = {"R²": m.rsquared, "critic coef": f"{m.params['critic']:.3f} ({m.bse['critic']:.3f})"}
-    table = pd.DataFrame(rows).T
-    table["R²"] = table["R²"].astype(float)
-    table.insert(1, "gain over critic only", table["R²"] - table["R²"].iloc[0])
-    return table.round(3)
-
-
 # ----------------------------------------------------------------------------- tables
-def coef_table(m):
-    """Coefficient, standard error, p-value and 95% CI of every term."""
-    ci = m.conf_int()
-    return pd.DataFrame({"coef": m.params, "se": m.bse, "p": m.pvalues,
-                         "ci_lo": ci[0], "ci_hi": ci[1]}).round(3)
-
-
-def interaction_table(m, features):
-    """One row per feature of an IsCritic * features model: its effect on the public rating, how much more
-    it moves the critic score (critic - public, with its p-value), and its total effect on the critic score.
-    Effects are per unit of the feature (per SD when features are z-scored)."""
-    rows = {}
-    for f in features:
-        crit = m.t_test(f"{f} + IsCritic[T.True]:{f} = 0")
-        diff = f"IsCritic[T.True]:{f}"
-        rows[f] = {"public": m.params[f], "public p": m.pvalues[f],
-                   "critic - public": m.params[diff], "diff p": m.pvalues[diff],
-                   "critic": float(crit.effect[0]), "critic p": float(crit.pvalue)}
-    return pd.DataFrame(rows).T.round(3)
-
-
 def _r2_beyond_iscritic(m):
     """Model R² minus the R² of scores ~ IsCritic on the same rows."""
     return m.rsquared - smf.ols("scores ~ IsCritic", data=m.model.data.frame).fit().rsquared
@@ -255,24 +211,6 @@ def year_fe_check(pairs):
                       "largest coefficient change": change.max(),
                       "for": change.idxmax().replace("IsCritic[T.True]", "IsCritic")}
     return pd.DataFrame.from_dict(rows, orient="index").round(3)
-
-
-def compare(models, terms=("IsCritic[T.True]",)):
-    """Side-by-side coefficients (with standard errors) of `terms`, plus n and R^2, for {name: fitted model}.
-
-    `R² beyond IsCritic` is the model's R² minus that of scores ~ IsCritic on the same rows: the share of the
-    variance the features explain on top of the average critic - public gap (about 0.3 of R² on its own)."""
-    rows = {}
-    for name, m in models.items():
-        row = {}
-        for t in terms:
-            row[t] = f"{m.params[t]:.3f} ({m.bse[t]:.3f})" if t in m.params else ""
-        row["n (rows)"] = int(m.nobs)
-        row["R²"] = round(m.rsquared, 3)
-        base = smf.ols("scores ~ IsCritic", data=m.model.data.frame).fit().rsquared
-        row["R² beyond IsCritic"] = round(m.rsquared - base, 3)
-        rows[name] = row
-    return pd.DataFrame(rows).T
 
 
 # ----------------------------------------------------------------------------- appendix: release year
