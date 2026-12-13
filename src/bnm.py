@@ -1,15 +1,15 @@
 """Helpers for the Best New Music (BNM) section of main_analysis.ipynb: does Pitchfork's BNM label
 raise Discogs wants / ratings?
 
-load_bnm_data() data/pitchfork_discogs_reviews.csv + Discogs original year, with analysis columns added
+load_bnm_data() data/final_dataset.csv + Discogs original year, with analysis columns added
 fit()           OLS with fixed effects (dummies or absorbed) and artist-clustered standard errors
 """
 import numpy as np
 import pandas as pd
 from scipy import stats
 
-REVIEWS_CSV = "data/pitchfork_discogs_reviews.csv"
-DISCOGS_CSV = "data/discogs.csv"
+REVIEWS_CSV = "data/final_dataset.csv"
+DISCOGS_CSV = "data/raw/discogs.csv"
 BNM_START = 2003            # first Best New Music: January 2003
 REISSUE_GAP = 3             # reviewed >= 3 years after the original (Discogs) release -> reissue
 # archival releases Discogs dates as new, but Pitchfork treated as reissues (Best New Reissue)
