@@ -141,5 +141,5 @@ Then run `main_analysis.ipynb` as in [Quick start](#quick-start).
 
 1. **Exploratory analysis**: Pitchfork scores, Discogs ratings, Spotify audio features (UMAP, PCA) and the LLM review features.
 2. **Critic vs public regressions**: the size of the critic–public gap, and how much audio and review-text features explain for each audience.
-3. **Best New Music**: whether the label raises Discogs wants and ratings, using same-score comparisons, artist fixed effects and a pre-2003 placebo.
+3. **Best New Music**: whether the label raises Discogs wants, using same-score comparisons, artist fixed effects and a pre-2003 placebo.
 4. **Appendices**: whether the gap changes with release year, and the regressions with release-year fixed effects.
