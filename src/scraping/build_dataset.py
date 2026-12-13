@@ -1,7 +1,7 @@
 """Build data/intermediate/pitchfork_discogs.csv, the first merge step (see src/build_final.py).
 
 Joins the Pitchfork reviews (data/raw/P4KxSpotify.csv) with the Discogs ratings (data/raw/discogs.csv,
-built by combine_discogs.py) and keeps one row per album that passes these filters:
+built by collect_discogs.py) and keeps one row per album that passes these filters:
   1. matched on Discogs with at least 10 community ratings (fewer is too noisy)
   2. has Spotify audio features (-1 in every feature = missing)
   3. reviewed within 2 years of release (later reviews are retrospective reissue reviews)

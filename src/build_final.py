@@ -4,9 +4,9 @@ Pipeline (each step's output feeds the next):
     data/raw/P4KxSpotify.csv + data/raw/discogs.csv
         -> data/intermediate/pitchfork_discogs.csv          (src/scraping/build_dataset.py)
     + review text from data/raw/reviews.csv
-        -> data/intermediate/pitchfork_discogs_reviews.csv  (Textual Analysis/pitchfork_discogs_review.ipynb)
+        -> data/intermediate/pitchfork_discogs_reviews.csv  (src/scraping/add_reviews.py)
     + Best New Music labels (data/raw/conway_database.sqlite, data/raw/bnm_scraped.csv)
-        -> same file, best_new_album / bnm_source             (src/scraping/add_bnm.py)
+        -> same file, best_new_album / bnm_source             (src/scraping/add_bnm.py, scrape_bnm.py)
     + LLM review features
         -> data/intermediate/textual_analysis_results.csv   (src/llm_labeling.py)
     -> data/final_dataset.csv                                (this script)

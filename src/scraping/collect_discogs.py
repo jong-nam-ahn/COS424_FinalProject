@@ -156,7 +156,7 @@ def lookup(client, artist, album, year):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--input", default="data/raw/P4KxSpotify.csv")
-    ap.add_argument("--output", default="data/discogs_ratings.csv")
+    ap.add_argument("--output", default="data/raw/discogs.csv")
     ap.add_argument("--genres", nargs="*", help="only these Pitchfork genres, e.g. Rock Rap 'Pop/R&B'")
     ap.add_argument("--limit", type=int, help="stop after this many new albums (for testing)")
     ap.add_argument("--hours", type=float, help="stop cleanly after this many hours (e.g. 4)")
