@@ -13,6 +13,9 @@ Appendix:
 r2_by_audience()      R² of Spotify / LLM / both, fit on critic scores and on public ratings separately
 llm_interaction()     scores ~ IsCritic * (4 LLM review features)          (LLM sample)
 
+Release-year robustness (appendix): spotify_interaction(), spotify() and llm_spotify() take year_fe=True,
+and year_fe_check() summarizes how much the coefficients move.
+
 Not used in the notebook: llm() (IsCritic + LLM only) and public_given_critic() (public ~ critic score + features).
 
 Standard errors in the long-format models are clustered by album: the two rows of an album (critic and
@@ -104,18 +107,29 @@ def naive(df):
     return fit(to_long(df), "scores ~ IsCritic")
 
 
-def spotify_interaction(df, scale="z"):
+YEAR_FE = "C(releaseyear)"
+
+
+def _fit_features(df, features, rhs, year_fe):
+    """Long-format fit of `scores ~ rhs`, adding release-year fixed effects when `year_fe` is True."""
+    if not year_fe:
+        return fit(to_long(df, features), f"scores ~ {rhs}")
+    long = to_long(df.assign(releaseyear=df["releaseyear"].astype(int)), [*features, "releaseyear"])
+    return fit(long, f"scores ~ {rhs} + {YEAR_FE}")
+
+
+def spotify_interaction(df, scale="z", year_fe=False):
     """Spotify features and their interaction with IsCritic: does a feature move critics and the public
     differently? The `IsCritic[T.True]:feature` coefficients are the critic-minus-public difference.
     Uses every album; features rescaled on that sample (see scale_features)."""
-    long = to_long(scale_features(df, SPOTIFY_FEATURES, scale), SPOTIFY_FEATURES)
-    return fit(long, f"scores ~ IsCritic * ({_terms(SPOTIFY_FEATURES)})")
+    return _fit_features(scale_features(df, SPOTIFY_FEATURES, scale), SPOTIFY_FEATURES,
+                         f"IsCritic * ({_terms(SPOTIFY_FEATURES)})", year_fe)
 
 
-def spotify(df, scale="z"):
+def spotify(df, scale="z", year_fe=False):
     """IsCritic + Spotify features, on the LLM sample: the audio-only counterpart of llm()."""
-    long = to_long(llm_sample(df, scale), SPOTIFY_FEATURES)
-    return fit(long, f"scores ~ IsCritic + {_terms(SPOTIFY_FEATURES)}")
+    return _fit_features(llm_sample(df, scale), SPOTIFY_FEATURES,
+                         f"IsCritic + {_terms(SPOTIFY_FEATURES)}", year_fe)
 
 
 def llm(df, scale="z"):
@@ -124,11 +138,10 @@ def llm(df, scale="z"):
     return fit(long, f"scores ~ IsCritic + {_terms(LLM_FEATURES)}")
 
 
-def llm_spotify(df, scale="z"):
+def llm_spotify(df, scale="z", year_fe=False):
     """IsCritic + Spotify features + LLM review features, on the LLM sample."""
     features = SPOTIFY_FEATURES + LLM_FEATURES
-    long = to_long(llm_sample(df, scale), features)
-    return fit(long, f"scores ~ IsCritic + {_terms(features)}")
+    return _fit_features(llm_sample(df, scale), features, f"IsCritic + {_terms(features)}", year_fe)
 
 
 def llm_interaction(df, scale="z"):
@@ -215,7 +228,8 @@ def regression_table(models):
     table = summary_col(
         list(models.values()), model_names=list(models), stars=True, float_format="%.3f",
         regressor_order=order, drop_omitted=True,
-        info_dict={"Albums": lambda m: f"{int(m.nobs) // 2:,}",
+        info_dict={"Release-year FE": lambda m: "Yes" if YEAR_FE in m.model.formula else "No",
+                   "Albums": lambda m: f"{int(m.nobs) // 2:,}",
                    "R²": lambda m: f"{m.rsquared:.3f}",
                    "R² beyond IsCritic": lambda m: f"{_r2_beyond_iscritic(m):.3f}"})
     body = table.tables[0]
@@ -224,7 +238,23 @@ def regression_table(models):
     table.tables[0] = body
     table.add_text("Features are z-scored: coefficients are points (0-10 scale) per SD.")
     table.add_text("Standard errors clustered by album.")
+    if any(YEAR_FE in m.model.formula for m in models.values()):
+        table.add_text("Year dummies not shown; with them, Intercept is the level for the earliest release year.")
     return table
+
+
+def year_fe_check(pairs):
+    """For {name: (model without year FE, same model with year FE)}: R² of each, the change in IsCritic,
+    the largest change in any other coefficient shown in the regression table, and the term it belongs to."""
+    rows = {}
+    for name, (a, b) in pairs.items():
+        terms = [t for t in a.params.index if t not in ("Intercept", "IsCritic[T.True]")]
+        change = (b.params[terms] - a.params[terms]).abs()
+        rows[name] = {"R² without": a.rsquared, "R² with year FE": b.rsquared,
+                      "change in IsCritic": b.params["IsCritic[T.True]"] - a.params["IsCritic[T.True]"],
+                      "largest coefficient change": change.max(),
+                      "for": change.idxmax().replace("IsCritic[T.True]", "IsCritic")}
+    return pd.DataFrame.from_dict(rows, orient="index").round(3)
 
 
 def compare(models, terms=("IsCritic[T.True]",)):
