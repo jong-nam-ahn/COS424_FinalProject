@@ -1,12 +1,12 @@
-"""Add a Best New Music flag from Conway's Pitchfork scrape to data/pitchfork_discogs_reviews.csv.
+"""Add a Best New Music flag from Conway's Pitchfork scrape to data/intermediate/pitchfork_discogs_reviews.csv.
 
-Source: data/conway_database.sqlite (github.com/nolanbconaway/pitchfork-data, pitchfork.db),
+Source: data/raw/conway_database.sqlite (github.com/nolanbconaway/pitchfork-data, pitchfork.db),
 which covers reviews published 1999-01-05 .. 2017-01-08.
 
 best_new_album:
     1 / 0  -> review published inside Conway's window and matched to a Conway review
     0      -> also any review before 2003-01-01, when Best New Music did not exist yet
-    1 / 0  -> after Conway's window: taken from data/bnm_scraped.csv (scrape_bnm.py) when present
+    1 / 0  -> after Conway's window: taken from data/raw/bnm_scraped.csv (scrape_bnm.py) when present
     NULL   -> not labeled by any of the above
 
 bnm_source records where each label came from: "conway", "pre_2003", "scraper", or NULL (no label).
@@ -27,11 +27,11 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).parent))
 from text_norm import normalize  # noqa: E402
 
-CSV = "data/pitchfork_discogs_reviews.csv"
-DB = "data/conway_database.sqlite"
+CSV = "data/intermediate/pitchfork_discogs_reviews.csv"
+DB = "data/raw/conway_database.sqlite"
 MAX_DATE_GAP_DAYS = 3
 BNM_START = pd.Timestamp("2003-01-01")
-SCRAPED = "data/bnm_scraped.csv"  # written by scrape_bnm.py; optional
+SCRAPED = "data/raw/bnm_scraped.csv"  # written by scrape_bnm.py; optional
 RED = "rgb(255,53,48)"  # Pitchfork's Best New Music circle border
 
 

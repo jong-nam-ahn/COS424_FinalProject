@@ -1,6 +1,6 @@
-"""Build data/pitchfork_discogs.csv, the dataset used by main_analysis.ipynb.
+"""Build data/intermediate/pitchfork_discogs.csv, the first merge step (see src/build_final.py).
 
-Joins the Pitchfork reviews (data/pitchfork.csv) with the Discogs ratings (data/discogs.csv,
+Joins the Pitchfork reviews (data/raw/P4KxSpotify.csv) with the Discogs ratings (data/raw/discogs.csv,
 built by combine_discogs.py) and keeps one row per album that passes these filters:
   1. matched on Discogs with at least 10 community ratings (fewer is too noisy)
   2. has Spotify audio features (-1 in every feature = missing)
@@ -15,9 +15,9 @@ import pandas as pd
 from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import StandardScaler
 
-PITCHFORK = "data/pitchfork.csv"
-DISCOGS = "data/discogs.csv"
-OUTPUT = "data/pitchfork_discogs.csv"
+PITCHFORK = "data/raw/P4KxSpotify.csv"
+DISCOGS = "data/raw/discogs.csv"
+OUTPUT = "data/intermediate/pitchfork_discogs.csv"
 
 FEATURES = ["danceability", "energy", "loudness", "speechiness", "acousticness",
             "instrumentalness", "liveness", "valence", "tempo"]

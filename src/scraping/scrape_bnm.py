@@ -9,12 +9,12 @@ Usage (from the repository root):
     # 1. Look at one page: prints what was detected, so you can compare with what you see
     python src/scraping/scrape_bnm.py --inspect https://pitchfork.com/reviews/albums/9472-the-crane-wife/ --score 8.4
 
-    # 2. Label the reviews that are still NULL in data/pitchfork_discogs_reviews.csv
+    # 2. Label the reviews that are still NULL in data/intermediate/pitchfork_discogs_reviews.csv
     python src/scraping/scrape_bnm.py --limit 20          # quick test
     python src/scraping/scrape_bnm.py                     # everything (~1,585 pages)
 
 Step 2 ends with a summary (albums searched, hits, best new album) and then writes the labels into
-data/pitchfork_discogs_reviews.csv: best_new_album gets 0/1, and bnm_source = "scraper" marks the
+data/intermediate/pitchfork_discogs_reviews.csv: best_new_album gets 0/1, and bnm_source = "scraper" marks the
 albums labeled this way. Running src/scraping/add_bnm.py on its own redoes that merge.
 
 Results are appended to the output CSV after every album, so the script can be stopped and re-run;
@@ -36,8 +36,8 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).parent))
 from text_norm import normalize  # noqa: E402
 
-REVIEWS_CSV = "data/pitchfork_discogs_reviews.csv"
-OUT = "data/bnm_scraped.csv"
+REVIEWS_CSV = "data/intermediate/pitchfork_discogs_reviews.csv"
+OUT = "data/raw/bnm_scraped.csv"
 BASE = "https://pitchfork.com"
 DELAY_SECONDS = 2.0
 FIELDS = ["artist", "album", "score", "date", "url", "status", "page_score", "circle_color", "circle_class", "red_circle",
