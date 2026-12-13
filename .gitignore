@@ -5,3 +5,5 @@ __pycache__/
 combine_discogs.py
 figures/*
 !figures/.gitkeep
+# intermediate merge steps: kept locally, rebuilt by the pipeline (see README)
+data/intermediate/

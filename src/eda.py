@@ -12,7 +12,7 @@ import pandas as pd
 import seaborn as sns
 from sklearn.preprocessing import StandardScaler
 
-DATA_PATH = "data/pitchfork_discogs.csv"
+DATA_PATH = "data/final_dataset.csv"
 
 AUDIO_FEATURES = ["danceability", "energy", "key", "loudness", "speechiness",
                   "acousticness", "instrumentalness", "liveness", "valence", "tempo"]
@@ -20,6 +20,10 @@ AUDIO_FEATURES = ["danceability", "energy", "key", "loudness", "speechiness",
 PCA_FEATURES = [f for f in AUDIO_FEATURES if f != "key"]
 NUMERIC_COLUMNS = ["releaseyear", "score", "rating_avg", "rating_count"] + AUDIO_FEATURES
 SUMMARY_STATS = ["mean", "std", "min", "median", "max", "count"]
+# LLM ratings (0-10) of each Pitchfork review (src/llm_labeling.py). cultural_significance is
+# missing for ~70% of reviews, so the plots use the other four unless stated otherwise.
+LLM_FEATURES = ["innovation", "emotional_impact", "coherence", "lyrics"]
+LLM_FEATURES_ALL = LLM_FEATURES + ["cultural_significance"]
 
 
 # ----------------------------------------------------------------------------- setup and loading
@@ -282,3 +286,83 @@ def plot_pitchfork_vs_discogs_by_genre(df, legend_genre="Electronic"):
     fig.suptitle("Distribution of Pitchfork Scores vs Discogs Ratings by Genre")
     fig.tight_layout()
     plt.show()
+
+
+# ----------------------------------------------------------------------------- LLM review features
+def plot_llm_distributions(df, features=LLM_FEATURES):
+    """One KDE panel per LLM feature (2 x 2 grid), dashed line at the mean."""
+    fig, axes = plt.subplots(2, 2, figsize=(10, 10), sharex=True, sharey=True)
+    for ax, col in zip(axes.flatten(), features):
+        sns.kdeplot(df[col], color="cornflowerblue", fill=True, alpha=0.5, ax=ax)
+        ax.axvline(df[col].mean(), color="royalblue", label="mean", linestyle="--")
+        ax.set_title(col)
+        ax.grid(axis="x", alpha=0.5)
+        ax.set_xlabel("Score")
+    axes.flatten()[0].legend(loc="upper left")
+    fig.suptitle("Distribution of Numerical Textual Features", fontsize=16, y=0.99)
+    fig.tight_layout()
+    plt.show()
+
+
+def plot_llm_radar_by_genre(df, features=LLM_FEATURES_ALL):
+    """Radar chart of each genre's mean LLM feature scores."""
+    genre_means = df.groupby("genre")[features].mean()
+    angles = [n / len(features) * 2 * np.pi for n in range(len(features))]
+    angles += angles[:1]
+
+    fig, ax = plt.subplots(figsize=(10, 10), subplot_kw={"polar": True})
+    ax.set_theta_offset(np.pi / 10)
+    ax.set_xticks(angles[:-1])
+    ax.set_xticklabels(features, fontsize=12, color="dimgrey")
+    ax.tick_params(axis="x", pad=25)
+    ax.set_yticks([4, 5, 6, 7, 8])
+    ax.tick_params(axis="y", colors="grey", labelsize=10)
+    ax.set_ylim(4, 8)
+
+    for genre, row in genre_means.iterrows():
+        values = row.tolist() + row.tolist()[:1]
+        line, = ax.plot(angles, values, linewidth=2, linestyle="solid", marker="o", markersize=6, label=genre)
+        ax.fill(angles, values, color=line.get_color(), alpha=0.05)
+
+    ax.set_title("Radar Chart of Textual Scores by Genre", fontsize=18, pad=60)
+    ax.legend(loc="upper left", bbox_to_anchor=(1, 1.1))
+    plt.tight_layout()
+    plt.show()
+
+
+def plot_gap_by_llm_band(df, features=LLM_FEATURES, bins=(-1, 3, 7, 10), labels=("0–3", "4–7", "8–10")):
+    """Mean Pitchfork score and Discogs rating (0-10) within each LLM-feature score band."""
+    fig, axes = plt.subplots(2, 2, figsize=(10, 10), sharey=True)
+    x = range(len(labels))
+    for col, ax in zip(features, axes.flatten()):
+        groups = pd.cut(df[col], bins=list(bins), labels=list(labels))
+        means = df.groupby(groups, observed=False)[["score", "rating_10"]].mean()
+
+        ax.vlines(x, means["score"], means["rating_10"], color="darkgrey", linewidth=2)
+        ax.scatter(x, means["score"], color="royalblue", s=50, label="Pitchfork", zorder=2)
+        ax.scatter(x, means["rating_10"], color="tomato", s=50, label="Discogs", zorder=2)
+        ax.set_xticks(list(x))
+        ax.set_xticklabels(labels)
+        ax.set_title(col)
+        ax.set_ylim(0, 10)
+        ax.set_xlim(-0.5, len(labels) - 0.5)
+        ax.grid(alpha=0.2)
+    axes.flatten()[0].legend(loc="upper left")
+    fig.supylabel("Average Rating")
+    fig.supxlabel("Textual Feature Score Band")
+    fig.suptitle("Average Critic-User Rating Difference by Textual Feature Score Bands", fontsize=16, y=0.99)
+    plt.tight_layout()
+    plt.show()
+
+
+def plot_pitchfork_discogs_llm(df, features=LLM_FEATURES):
+    """Overlaid KDEs of Pitchfork scores, Discogs ratings (0-10) and the mean LLM feature score."""
+    llm_avg = df[features].mean(axis=1)
+    plt.figure(figsize=(8, 6))
+    for values, fill, line, label in [(df["score"], "cornflowerblue", "royalblue", "Pitchfork"),
+                                      (df["rating_10"], "darkorange", "tomato", "Discogs"),
+                                      (llm_avg, "violet", "mediumorchid", "Textual Features")]:
+        sns.kdeplot(values, color=fill, fill=True, alpha=0.3, label=label)
+        plt.axvline(values.mean(), color=line, linestyle="--")
+    plt.legend(loc="upper left")
+    _finish("Distribution of Pitchfork Scores vs Discogs Ratings vs Textual Features")
