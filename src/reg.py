@@ -40,7 +40,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import statsmodels.formula.api as smf
 
-DATA_PATH = "data/final_dataset.csv"   # built by src/build_final.py
+DATA_PATH = "data/STAR.csv"   # built by src/build_final.py
 
 # `key` is left out: it is a pitch class (0-11), and here an average over the album's tracks
 # (only ~17% of values are whole numbers), so neither a linear term nor dummies are meaningful.

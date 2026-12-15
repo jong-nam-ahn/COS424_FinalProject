@@ -26,12 +26,12 @@ We add four things to it: Discogs community ratings, the full review text, Best 
 | `data/raw/conway_database.sqlite` | Pitchfork reviews with Best New Music labels, to Jan 2017 | [nolanbconaway/pitchfork-data](https://github.com/nolanbconaway/pitchfork-data) |
 | `data/raw/bnm_scraped.csv` | Best New Music labels for reviews after Jan 2017 | scraped with `scrape_bnm.py` |
 
-Everything in `data/raw/` and the final `data/final_dataset.csv` (10,516 albums) is in the repo, so **you can run the analysis without rebuilding anything**.
+Everything in `data/raw/` and the final `data/STAR.csv` (10,516 albums) is in the repo, so **you can run the analysis without rebuilding anything**.
 
 ## Repository structure
 
 ```
-main_analysis.ipynb            main analysis notebook (reads data/final_dataset.csv)
+main_analysis.ipynb            main analysis notebook (reads data/STAR.csv)
 requirements.txt
 data/
 ├── raw/                       original and scraped sources (see Data sources)
@@ -39,13 +39,13 @@ data/
 │   ├── pitchfork_discogs.csv              P4KxSpotify + Discogs, matched and filtered
 │   ├── pitchfork_discogs_reviews.csv      + review text + Best New Music labels
 │   └── textual_analysis_results.csv       + LLM review features
-└── final_dataset.csv          final dataset: all of the above in one file
+└── STAR.csv                   final dataset: all of the above in one file
 src/
 ├── eda.py                     summary tables and plots for the EDA
 ├── reg.py                     critic vs public regressions
 ├── bnm.py                     Best New Music analysis helpers
 ├── llm_labeling.py            scores each review with an LLM
-├── build_final.py             merges the intermediate files into data/final_dataset.csv
+├── build_final.py             merges the intermediate files into data/STAR.csv
 └── scraping/
     ├── collect_discogs.py     looks up each album on the Discogs API
     ├── build_dataset.py       matches Pitchfork with Discogs and filters the albums
@@ -68,11 +68,11 @@ jupyter notebook main_analysis.ipynb     # then Run All
 
 ## Rebuilding the complete dataset
 
-Only needed to reproduce `data/final_dataset.csv` from scratch. The pipeline has seven steps; each one reads the previous step's output.
+Only needed to reproduce `data/STAR.csv` from scratch. The pipeline has seven steps; each one reads the previous step's output.
 
 ```
 P4KxSpotify.csv ─┐
-                 ├─ 2. build_dataset ─ 3. add_reviews ─ 4. add_bnm ─ 5. scrape_bnm ─ 6. llm_labeling ─ 7. build_final ─▶ final_dataset.csv
+                 ├─ 2. build_dataset ─ 3. add_reviews ─ 4. add_bnm ─ 5. scrape_bnm ─ 6. llm_labeling ─ 7. build_final ─▶ STAR.csv
 1. Discogs ──────┘      (match+filter)    (review text)   (Conway BNM)  (BNM after 2017)  (LLM features)
 ```
 
@@ -130,7 +130,7 @@ python -m src.llm_labeling                # all reviews -> data/intermediate/tex
 ### 7. Build the final dataset
 
 ```bash
-python -m src.build_final                 # -> data/final_dataset.csv
+python -m src.build_final                 # -> data/STAR.csv
 ```
 
 Then run `main_analysis.ipynb` as in [Quick start](#quick-start).

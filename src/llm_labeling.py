@@ -1,7 +1,7 @@
 """LLM labeling of Pitchfork reviews (moved out of Textual Analysis/Textual_Analysis.ipynb).
 
 Scores each review on five dimensions (0-10) with Gemma and writes
-data/intermediate/textual_analysis_results.csv, which src/build_final.py merges into data/final_dataset.csv.
+data/intermediate/textual_analysis_results.csv, which src/build_final.py merges into data/STAR.csv.
 
 Needs a GPU and: pip install -U transformers accelerate bitsandbytes torch pandas
 

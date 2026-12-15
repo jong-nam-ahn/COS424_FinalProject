@@ -12,7 +12,7 @@ import pandas as pd
 import seaborn as sns
 from sklearn.preprocessing import StandardScaler
 
-DATA_PATH = "data/final_dataset.csv"
+DATA_PATH = "data/STAR.csv"
 
 AUDIO_FEATURES = ["danceability", "energy", "key", "loudness", "speechiness",
                   "acousticness", "instrumentalness", "liveness", "valence", "tempo"]

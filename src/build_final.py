@@ -1,4 +1,4 @@
-"""Build data/final_dataset.csv, the single dataset main_analysis.ipynb reads.
+"""Build data/STAR.csv, the single dataset main_analysis.ipynb reads.
 
 Pipeline (each step's output feeds the next):
     data/raw/P4KxSpotify.csv + data/raw/discogs.csv
@@ -9,7 +9,7 @@ Pipeline (each step's output feeds the next):
         -> same file, best_new_album / bnm_source             (src/scraping/add_bnm.py, scrape_bnm.py)
     + LLM review features
         -> data/intermediate/textual_analysis_results.csv   (src/llm_labeling.py)
-    -> data/final_dataset.csv                                (this script)
+    -> data/STAR.csv                                (this script)
 
 The final file is pitchfork_discogs_reviews.csv (latest BNM labels) with the five LLM
 features taken from textual_analysis_results.csv. Run from the repository root:
@@ -19,7 +19,7 @@ import pandas as pd
 
 REVIEWS_CSV = "data/intermediate/pitchfork_discogs_reviews.csv"
 LLM_CSV = "data/intermediate/textual_analysis_results.csv"
-OUTPUT = "data/final_dataset.csv"
+OUTPUT = "data/STAR.csv"
 LLM_FEATURES = ["innovation", "emotional_impact", "coherence", "cultural_significance", "lyrics"]
 KEYS = ["artist", "album", "reviewauthor", "score", "review"]
 
