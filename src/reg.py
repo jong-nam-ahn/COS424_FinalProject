@@ -9,21 +9,18 @@ naive()               scores ~ IsCritic
 spotify_interaction() scores ~ IsCritic * (9 Spotify features)
 spotify()             scores ~ IsCritic + 9 Spotify features               (LLM sample)
 llm_spotify()         scores ~ IsCritic + Spotify + 4 LLM review features  (LLM sample)
-Appendix:
-r2_by_audience()      R² of Spotify / LLM / both, fit on critic scores and on public ratings separately
-llm_interaction()     scores ~ IsCritic * (4 LLM review features)          (LLM sample)
 
-Release-year robustness (appendix): spotify_interaction(), spotify() and llm_spotify() take year_fe=True,
-and year_fe_check() summarizes how much the coefficients move.
+Appendix A: r2_by_audience()      R² of Spotify / LLM / both, fit on critic scores and on public ratings separately
+Appendix B: year_interaction()    scores ~ IsCritic * years_since_2010
+            gap_by_year()         scores ~ IsCritic * C(releaseyear)
 
 Standard errors are clustered by album: the two rows of an album (critic and public) are not independent.
 r2_by_audience() fits one row per album and reports only R².
 
-The main models do not control for release year. Both rows of an album share its release year, so a year
-effect cancels out of the critic - public difference: it could only move the level coefficients (Intercept
-and features), never IsCritic or the IsCritic:feature interactions. year_fe=True adds release-year fixed
-effects to check the level coefficients; whether the gap itself changes with release year is checked in
-year_interaction() and gap_by_year().
+The models do not control for release year. Both rows of an album share its release year, so a year effect
+cancels out of the critic - public difference: it could only move the level coefficients (Intercept and
+features), never IsCritic or the IsCritic:feature interactions. Whether the gap itself changes with release
+year is checked in year_interaction() and gap_by_year().
 
 Every model with LLM features uses the LLM sample (`llm_sample()`): albums with all four LLM features. The
 LLM features are scored from the Pitchfork review itself, so they are expected to track the critic score
@@ -106,45 +103,28 @@ def naive(df):
     return fit(to_long(df), "scores ~ IsCritic")
 
 
-YEAR_FE = "C(releaseyear)"
-
-
-def _fit_features(df, features, rhs, year_fe):
-    """Long-format fit of `scores ~ rhs`, adding release-year fixed effects when `year_fe` is True."""
-    if not year_fe:
-        return fit(to_long(df, features), f"scores ~ {rhs}")
-    long = to_long(df.assign(releaseyear=df["releaseyear"].astype(int)), [*features, "releaseyear"])
-    return fit(long, f"scores ~ {rhs} + {YEAR_FE}")
-
-
-def spotify_interaction(df, scale="z", year_fe=False):
+def spotify_interaction(df, scale="z"):
     """Spotify features and their interaction with IsCritic: does a feature move critics and the public
     differently? The `IsCritic[T.True]:feature` coefficients are the critic-minus-public difference.
     Uses every album; features rescaled on that sample (see scale_features)."""
-    return _fit_features(scale_features(df, SPOTIFY_FEATURES, scale), SPOTIFY_FEATURES,
-                         f"IsCritic * ({_terms(SPOTIFY_FEATURES)})", year_fe)
+    long = to_long(scale_features(df, SPOTIFY_FEATURES, scale), SPOTIFY_FEATURES)
+    return fit(long, f"scores ~ IsCritic * ({_terms(SPOTIFY_FEATURES)})")
 
 
-def spotify(df, scale="z", year_fe=False):
+def spotify(df, scale="z"):
     """IsCritic + Spotify features, on the LLM sample: the baseline for llm_spotify()."""
-    return _fit_features(llm_sample(df, scale), SPOTIFY_FEATURES,
-                         f"IsCritic + {_terms(SPOTIFY_FEATURES)}", year_fe)
+    long = to_long(llm_sample(df, scale), SPOTIFY_FEATURES)
+    return fit(long, f"scores ~ IsCritic + {_terms(SPOTIFY_FEATURES)}")
 
 
-def llm_spotify(df, scale="z", year_fe=False):
+def llm_spotify(df, scale="z"):
     """IsCritic + Spotify features + LLM review features, on the LLM sample."""
     features = SPOTIFY_FEATURES + LLM_FEATURES
-    return _fit_features(llm_sample(df, scale), features, f"IsCritic + {_terms(features)}", year_fe)
+    long = to_long(llm_sample(df, scale), features)
+    return fit(long, f"scores ~ IsCritic + {_terms(features)}")
 
 
-def llm_interaction(df, scale="z"):
-    """LLM review features and their interaction with IsCritic, on the LLM sample: the text counterpart of
-    spotify_interaction()."""
-    long = to_long(llm_sample(df, scale), LLM_FEATURES)
-    return fit(long, f"scores ~ IsCritic * ({_terms(LLM_FEATURES)})")
-
-
-# ----------------------------------------------------------------------------- one audience at a time
+# ----------------------------------------------------------------------------- appendix A: one audience at a time
 def _wide(df, scale="z"):
     """LLM sample in wide format: `critic` = Pitchfork score, `public` = 2 x Discogs rating."""
     out = llm_sample(df, scale)
@@ -184,8 +164,7 @@ def regression_table(models):
     table = summary_col(
         list(models.values()), model_names=list(models), stars=True, float_format="%.3f",
         regressor_order=order, drop_omitted=True,
-        info_dict={"Release-year FE": lambda m: "Yes" if YEAR_FE in m.model.formula else "No",
-                   "Albums": lambda m: f"{int(m.nobs) // 2:,}",
+        info_dict={"Albums": lambda m: f"{int(m.nobs) // 2:,}",
                    "R²": lambda m: f"{m.rsquared:.3f}",
                    "R² beyond IsCritic": lambda m: f"{_r2_beyond_iscritic(m):.3f}"})
     body = table.tables[0]
@@ -194,27 +173,11 @@ def regression_table(models):
     table.tables[0] = body
     table.add_text("Features are z-scored: coefficients are points (0-10 scale) per SD.")
     table.add_text("Standard errors clustered by album.")
-    if any(YEAR_FE in m.model.formula for m in models.values()):
-        table.add_text("Year dummies not shown; with them, Intercept is the level for the earliest release year.")
     return table
 
 
-def year_fe_check(pairs):
-    """For {name: (model without year FE, same model with year FE)}: R² of each, the change in IsCritic,
-    the largest change in any other coefficient shown in the regression table, and the term it belongs to."""
-    rows = {}
-    for name, (a, b) in pairs.items():
-        terms = [t for t in a.params.index if t not in ("Intercept", "IsCritic[T.True]")]
-        change = (b.params[terms] - a.params[terms]).abs()
-        rows[name] = {"R² without": a.rsquared, "R² with year FE": b.rsquared,
-                      "change in IsCritic": b.params["IsCritic[T.True]"] - a.params["IsCritic[T.True]"],
-                      "largest coefficient change": change.max(),
-                      "for": change.idxmax().replace("IsCritic[T.True]", "IsCritic")}
-    return pd.DataFrame.from_dict(rows, orient="index").round(3)
-
-
-# ----------------------------------------------------------------------------- appendix: release year
-REFERENCE_YEAR = 2010   # release year the appendix models are measured against (a large, mid-sample year)
+# ----------------------------------------------------------------------------- appendix B: gap by release year
+REFERENCE_YEAR = 2010   # release year the Appendix B models are measured against (a large, mid-sample year)
 
 
 def _long_with_year(df):
